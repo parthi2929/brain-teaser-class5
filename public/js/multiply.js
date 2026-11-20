@@ -1,9 +1,9 @@
 /* Long multiplication, column method (2-digit × 2-digit), as on her reference sheet. No DOM code here, so the Node check builds every sum.
 
    build(a, b) returns { rows, cols, small, base, lines, steps, product }:
-     rows    0 carry for the tens digit of b, 1 carry for the ones digit of b, 2 a, 3 × b,
-             4 carry for the addition, 5 first row (a × ones of b), 6 second row (a × tens of b, with the 0), 7 answer
-     cols    0 "+", 1 thousands, 2 hundreds ("×" in row 3), 3 tens, 4 ones
+     rows    0 carry for the tens digit of b, 1 carry for the ones digit of b (column 3) and carries for the addition (columns 1 and 2),
+             2 a, 3 × b, 4 first row (a × ones of b), 5 second row (a × tens of b, with the 0), 6 answer
+     cols    0 "+", 1 thousands, 2 hundreds ("×" in row 3), 3 tens, 4 ones, 5 and 6 empty squares
      small   the rows drawn small (carry rows)
      base    marks drawn from the start: { r, c, x, color }
      lines   { r, c0, c1 }: a line under row r, from column c0 to c1
@@ -18,7 +18,9 @@
    8 × 2 = 16, 16 + 2 = 18, then 8 + 0, 3 + 4, 1 + 8, write 1: 1978. */
 globalThis.Multiply = (() => {
   const COLOR = { carry: "#e8731a", row1: "#2ea7df", row2: "#3fb97a", answer: "#8a5bd1" };
-  const R = { carry2: 0, carry1: 1, a: 2, b: 3, addCarry: 4, row1: 5, row2: 6, answer: 7 };
+  /* An addition carry goes in row 1 above its column. It lands in column 1 or 2 only (the ones column adds a 0 and never carries),
+     so it never meets the multiplication carry in column 3. */
+  const R = { carry2: 0, carry1: 1, a: 2, b: 3, addCarry: 1, row1: 4, row2: 5, answer: 6 };
   const ONES = 4;
   /* The digits of num, the last one in column cEnd. */
   const place = (num, r, cEnd, color) => String(num).split("").map((x, i, all) => ({ r, c: cEnd - (all.length - 1 - i), x, color }));
@@ -62,7 +64,7 @@ globalThis.Multiply = (() => {
     keep([zero], "0");
     row(b1, 3, R.row2, ONES - 1, COLOR.row2, R.carry2);
 
-    /* Add the two rows, one column at a time from the ones. A carry goes small above the next column. */
+    /* Add the two rows, one column at a time from the ones. A carry goes small at the top, above the next column. */
     const addFrom = steps.length;
     let carry = 0;
     for (let c = ONES; c >= 1; c--) {
@@ -81,7 +83,7 @@ globalThis.Multiply = (() => {
       keep(cells.slice(-1), String(s % 10));
     }
     return {
-      rows: 8, cols: 5, small: [R.carry2, R.carry1, R.addCarry], base,
+      rows: 7, cols: 7, small: [R.carry2, R.carry1], base,
       lines: [{ r: R.b, c0: 1, c1: 4 }, { r: R.row2, c0: 1, c1: 4 }],
       plus: { r: R.row2, c: 0 }, addFrom, /* the "+" and the second line appear when the addition starts */
       steps, product: a * b, R, COLOR,

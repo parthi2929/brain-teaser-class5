@@ -88,7 +88,8 @@ all.forEach(([a, b]) => {
   const carry1 = grid.get(L.R.carry1 + ",3"), carry2 = grid.get(L.R.carry2 + ",3");
   if ((carry1 !== undefined) !== f.row1Carry || (carry1 !== undefined && Number(carry1) !== Math.floor((b % 10) * (a % 10) / 10))) fail(`${a} × ${b}: first-row carry ${carry1}`);
   if ((carry2 !== undefined) !== f.row2Carry || (carry2 !== undefined && Number(carry2) !== Math.floor(Math.floor(b / 10) * (a % 10) / 10))) fail(`${a} × ${b}: second-row carry ${carry2}`);
-  const addCarries = [0, 1, 2, 3, 4].reduce((s, c) => s + Number(grid.get(L.R.addCarry + "," + c) || 0), 0);
+  // Addition carries share row 1 with the first-row carry: they are in columns 0 to 2, the first-row carry in column 3.
+  const addCarries = [0, 1, 2].reduce((s, c) => s + Number(grid.get(L.R.addCarry + "," + c) || 0), 0);
   if (addCarries !== f.addCarries) fail(`${a} × ${b}: addition carries ${addCarries}, expected ${f.addCarries}`);
   if (f.row1Carry && !L.steps.some((s) => (s.cross || []).length)) fail(`${a} × ${b}: the old carry is not crossed out`);
   // The answer box: the product passes, a near number fails.
