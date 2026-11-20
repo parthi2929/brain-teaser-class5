@@ -22,6 +22,7 @@ Maths practice for a class 5 pupil in Ireland. It runs on Cloudflare Pages with 
 | `js/steps.js` | Visual helpers as steps: towers of blocks, goals table, coins, coin groups, fraction bar, bags |
 | `js/player.js` | Draws the steps, one step per Next |
 | `longdiv.html`, `js/longdiv.js` | Quick practice helper: long division on a square grid, one step at a time (`longdiv.html?n=339&d=3`) |
+| `js/multiply.js`, `js/multiply-sheet.js` | Multiplication Quick practice: the column method on a square grid (2-digit × 2-digit), one step at a time. Each step asks one question (`6 × 3 = ?`) and marks its square(s) with ?; a wrong step turns red and asks again. Finished working fills the answer box |
 | `js/scheduler.js` | Quick practice: picks the next sum (no-repeat window, wrong sums back) |
 | `practice/<topic>.js` | One topic's quick-practice type: title, example, and `groups(rules)`, the lists of valid sums (each list has an equal chance) |
 | `js/work.js` | Copybook working for each question type (the 👀 helper) |
@@ -41,7 +42,7 @@ Maths practice for a class 5 pupil in Ireland. It runs on Cloudflare Pages with 
 2. Set `id` and `title`. Set `learn` to `{ steps: () => [...] }` (steps from `js/steps.js`) or `{ page: "lesson.html" }`.
 3. Add `<script src="topics/<topic>.js"></script>` to `index.html`, after the other topic files.
 
-Every topic has a Learn page.
+A topic without `learn` shows only Quick practice (Multiplication, for now).
 
 ## Add quick practice to a topic
 
@@ -50,7 +51,7 @@ Every topic has a Learn page.
 3. Add `<script src="practice/<topic>.js"></script>` to `index.html`, after the test files.
 4. Add checks for the type to `tests/check-practice.js` and run `node tests/check-practice.js`.
 
-Today the quick-practice screen and the answer check are written for division sums (`N ÷ D`); a new topic with another kind of sum also needs its own check in `js/engine.js`.
+The quick-practice screen is written for division sums (`N ÷ D`). Another kind of sum with a grid gives its type `sum(key)`, `check(key, raw)` and `sheet(host, key, { onComplete, onDone })`, as `practice/multiplication.js` does. Multiplication sums are medium or high (rules at the top of `practice/multiplication.js`); check them with `node tests/check-multiplication.js`.
 
 ## Add a test
 

@@ -136,7 +136,7 @@
     <rect x="40" y="30" width="12" height="12" rx="3" fill="#b18ae6"/><rect x="40" y="16" width="12" height="12" rx="3" fill="#f39a4f"/></g></svg>`;
   const renderHome = () => $("topics").replaceChildren(...E.TOPICS.map((topic) => {
     const tests = E.TESTS.filter((t) => t.topic === topic.id && !settings().hiddenTests.includes(t.id));
-    if (!tests.length && !topic.learn) return "";
+    if (!tests.length && !topic.learn && !E.PRACTICE.some((p) => p.topic === topic.id)) return "";
     const block = make("section", "topic");
     block.append(make("h2", "", topic.title));
     const tiles = make("div", "tiles");
@@ -494,7 +494,7 @@
           <button class="next-question" id="qp-next" type="button" aria-label="Next question">Next question ${NEXT_ARROW}</button>
         </div>
       </div>
-      <aside class="division-panel" aria-label="Division working"><h2>Working</h2><div id="qp-sheet-host"></div></aside>`;
+      <aside class="division-panel" aria-label="${type.title} working"><h2>Working</h2><div id="qp-sheet-host"></div></aside>`;
     box.replaceChildren(view);
     $("qp-form").addEventListener("submit", (e) => { e.preventDefault(); quickCheck(); });
     $('qp-form').addEventListener('input', () => {
@@ -513,14 +513,28 @@
     const { key, repeat } = globalThis.Scheduler.next(quick.state, groupsOf(quick.type, rules), { ...rules, fresh: !quick.cur });
     globalThis.Scheduler.shown(quick.state,key,rules);
     saveShown();
-    const [n, d] = key.split("/").map(Number);
-    quick.cur = { key, n, d, repeat, busy: false };
-    $("qp-sum").textContent = `${n} ÷ ${d}`;
-    const frame = makeWorksheet(n, d);
-    frame.id = 'qp-working';
-    $('qp-working')?.sheet?.destroy();
-    $('qp-sheet-host').replaceChildren(frame.loadingNote, frame);
-    frame.start();
+    if (quick.type.sheet) {
+      /* A type with its own grid (Multiplication): the grid's right working gives the answer, as in Division. */
+      const cur = quick.cur = { key, repeat, busy: false, check: given => quick.type.check(key, given) };
+      $("qp-sum").textContent = quick.type.sum(key);
+      $('qp-working')?.sheet?.destroy();
+      const frame = make('div', 'division-working');
+      frame.id = 'qp-working';
+      $('qp-sheet-host').replaceChildren(frame);
+      frame.sheet = quick.type.sheet(frame, key, {
+        onComplete: answer => { if (quick?.cur !== cur || cur.busy || $('qp-box').readOnly) return; $('qp-box').value = String(answer); quickCheck(true); },
+        onDone: () => { if (quick?.cur === cur && $('qp-form').classList.contains('done')) quickAsk(); },
+      });
+    } else {
+      const [n, d] = key.split("/").map(Number);
+      quick.cur = { key, n, d, repeat, busy: false };
+      $("qp-sum").textContent = `${n} ÷ ${d}`;
+      const frame = makeWorksheet(n, d);
+      frame.id = 'qp-working';
+      $('qp-working')?.sheet?.destroy();
+      $('qp-sheet-host').replaceChildren(frame.loadingNote, frame);
+      frame.start();
+    }
     $("qp-mark").textContent = "";
     delete $("qp-mark").dataset.working;
     $("qp-after").hidden = false;
@@ -535,7 +549,7 @@
     if (c.busy || b.readOnly) return;
     /* 2 boxes: quotient and remainder; an empty remainder box counts as 0. */
     const given = b.value.trim() + (rb && rb.value.trim() ? " r " + rb.value.trim() : "");
-    const result = b.value.trim() ? E.checkDivision(c.n, c.d, given) : "unclear";
+    const result = b.value.trim() ? (c.check ? c.check(given) : E.checkDivision(c.n, c.d, given)) : "unclear";
     if (result === "unclear") { b.focus(); return; }
     const ok = result === "right";
     c.attempted = true;
