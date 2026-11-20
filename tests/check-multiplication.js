@@ -92,6 +92,31 @@ all.forEach(([a, b]) => {
   const addCarries = [0, 1, 2].reduce((s, c) => s + Number(grid.get(L.R.addCarry + "," + c) || 0), 0);
   if (addCarries !== f.addCarries) fail(`${a} × ${b}: addition carries ${addCarries}, expected ${f.addCarries}`);
   if (f.row1Carry && !L.steps.some((s) => (s.cross || []).length)) fail(`${a} × ${b}: the old carry is not crossed out`);
+  // Free working review (the worksheet is free, as in Division): full working, no carries, empty rows between, mistakes.
+  const full = new Map();
+  L.steps.forEach((s) => s.cells.forEach((p, k) => full.set(p.r + "," + p.c, s.answer[k])));
+  const R4 = L.R.row1, at = (r, c) => r + "," + c;
+  const remap = (w, fn) => new Map([...w].map(([k, d]) => { const [r, c] = k.split(",").map(Number); return [fn(r, c), d]; }));
+  const ok = (w, label) => { const v = M.review(L, w); if (!v.complete || v.error) fail(`${a} × ${b}: ${label} not accepted`); return v; };
+  const notOk = (w, label, badKey) => {
+    const v = M.review(L, w);
+    if (v.complete) fail(`${a} × ${b}: ${label} accepted`);
+    if (badKey && v.status.get(badKey) !== "bad") fail(`${a} × ${b}: ${label}: square ${badKey} not red`);
+  };
+  ok(full, "full working");
+  ok(new Map([...full].filter(([k]) => Number(k.split(",")[0]) >= R4)), "working without carries");
+  ok(remap(full, (r, c) => at(r >= R4 ? r + 1 + (r > R4 ? 1 : 0) : r, c)), "working with empty rows between");
+  const ansOnes = at(L.R.answer, 4);
+  notOk(new Map([...full, [ansOnes, String((Number(full.get(ansOnes)) + 1) % 10)]]), "wrong answer digit", ansOnes);
+  notOk(remap(full, (r, c) => at(r, r === L.R.row1 ? c - 1 : c)), "first row one column to the left");
+  notOk(new Map([...full].filter(([k]) => k !== at(L.R.row2, 4))), "second row without its 0");
+  const badCarry = String([1, 2, 3, 4, 5, 6, 7, 8, 9].find((d) => !L.topCarries.includes(d)));
+  notOk(new Map([...full, [at(L.R.carry1, 3), badCarry]]), "wrong carry", at(L.R.carry1, 3));
+  // Partial working: after the first step, the next step asked is the second grid step.
+  const first = L.steps[0], part = new Map(first.cells.map((p, k) => [at(p.r, p.c), first.answer[k]]));
+  const wantNext = L.steps.findIndex((s, i) => i > 0 && !s.side);
+  if (M.review(L, part).next !== wantNext) fail(`${a} × ${b}: after the first step, next is ${M.review(L, part).next}, expected ${wantNext}`);
+  if (M.review(L, new Map()).next !== 0) fail(`${a} × ${b}: empty sheet does not start at step 1`);
   // The answer box: the product passes, a near number fails.
   if (type.check(a + "/" + b, String(a * b)) !== "right") fail(`${a} × ${b}: right answer rejected`);
   if (type.check(a + "/" + b, String(a * b + 10)) !== "wrong") fail(`${a} × ${b}: wrong answer accepted`);

@@ -65,7 +65,7 @@ globalThis.Multiply = (() => {
     row(b1, 3, R.row2, ONES - 1, COLOR.row2, R.carry2);
 
     /* Add the two rows, one column at a time from the ones. A carry goes small at the top, above the next column. */
-    const addFrom = steps.length;
+    const addFrom = steps.length, addCarries = {};
     let carry = 0;
     for (let c = ONES; c >= 1; c--) {
       const terms = [];
@@ -81,13 +81,51 @@ globalThis.Multiply = (() => {
         : [...terms.flatMap((term, i) => (i ? [t("+"), t(term.v, term.color)] : [t(term.v, term.color)])), t("= ?")];
       steps.push({ q, cells, answer: String(s), look: terms.map((term) => term.cell) });
       keep(cells.slice(-1), String(s % 10));
+      if (carry) addCarries[c - 1] = carry;
     }
     return {
       rows: 7, cols: 7, small: [R.carry2, R.carry1], base,
       lines: [{ r: R.b, c0: 1, c1: 4 }, { r: R.row2, c0: 1, c1: 4 }],
       plus: { r: R.row2, c: 0 }, addFrom, /* the "+" and the second line appear when the addition starts */
       steps, product: a * b, R, COLOR,
+      values: [a * b0, a * b1 * 10, a * b],                                        /* first row, second row, answer */
+      topCarries: [Math.floor(b0 * a0 / 10), Math.floor(b1 * a0 / 10)].filter(Boolean), /* above column 3 */
+      addCarries,                                                                    /* column -> carry */
     };
   };
-  return { build, COLOR, R };
+
+  /* Reviews free working, as the Division worksheet does. written: Map "r,c" -> digit she typed (not the sum itself).
+     The working rows are the rows under the × line that hold a digit, in order: first row, second row, answer.
+     She may leave an empty row between them. Each number must end in the ones column (column 4).
+     A carry is optional; when written, it must be right and above its column (row 0 or 1).
+     Returns { status: Map "r,c" -> "ok" | "bad", color: Map "r,c" -> colour, rowDone: [3 booleans], complete,
+               phys(cell): where a step cell is on her sheet, next: the first step whose digits are not yet right }. */
+  const review = (L, written) => {
+    const { R, COLOR: C } = L, W0 = R.row1, ROW_COLOR = [C.row1, C.row2, C.answer];
+    const status = new Map(), color = new Map();
+    const used = [...new Set([...written.keys()].map((k) => Number(k.split(",")[0])).filter((r) => r >= W0))].sort((x, y) => x - y);
+    const physRow = (k) => (k < used.length ? used[k] : (used.length ? used[used.length - 1] : W0 - 1) + (k - used.length + 1));
+    const phys = (cell) => (cell.r >= W0 ? { r: physRow(cell.r - W0), c: cell.c } : cell);
+    written.forEach((d, key) => {
+      const [r, c] = key.split(",").map(Number);
+      let ok = false, col = C.carry;
+      if (r < W0) ok = c === 3 ? L.topCarries.includes(Number(d)) : String(L.addCarries[c]) === d;
+      else {
+        const k = used.indexOf(r), s = k < 3 ? String(L.values[k]) : "", i = s.length - 1 - (ONES - c);
+        ok = i >= 0 && i < s.length && s[i] === d;
+        col = ROW_COLOR[k];
+      }
+      status.set(key, ok ? "ok" : "bad");
+      if (ok) color.set(key, col);
+    });
+    const rowDone = L.values.map((v, k) => {
+      const s = String(v);
+      return [...s].every((x, i) => status.get(physRow(k) + "," + (ONES - (s.length - 1 - i))) === "ok");
+    });
+    const bad = [...status.values()].includes("bad");
+    const stepDone = (s) => !s.side && s.cells.filter((p) => p.r >= W0).every((p) => { const q = phys(p); return status.get(q.r + "," + q.c) === "ok"; });
+    let next = L.steps.findIndex((s, i) => !s.side && !stepDone(s));
+    return { status, color, rowDone, phys, complete: rowDone.every(Boolean) && !bad, error: bad, next: next < 0 ? L.steps.length : next };
+  };
+  return { build, review, COLOR, R };
 })();

@@ -22,7 +22,7 @@ Maths practice for a class 5 pupil in Ireland. It runs on Cloudflare Pages with 
 | `js/steps.js` | Visual helpers as steps: towers of blocks, goals table, coins, coin groups, fraction bar, bags |
 | `js/player.js` | Draws the steps, one step per Next |
 | `longdiv.html`, `js/longdiv.js` | Quick practice helper: long division on a square grid, one step at a time (`longdiv.html?n=339&d=3`) |
-| `js/multiply.js`, `js/multiply-sheet.js` | Multiplication Quick practice: the column method on a square grid (2-digit × 2-digit), one step at a time. Each step asks one question (`6 × 3 = ?`) and marks its square(s) with ?; a wrong step turns red and asks again. Finished working fills the answer box |
+| `js/multiply.js`, `js/multiply-sheet.js` | Multiplication Quick practice: a free square grid for the column method (2-digit × 2-digit), like the Division worksheet. Every empty square takes a digit; Enter or → reviews all working (`Multiply.review`): right digits keep their row colour, wrong digits turn red. Carries are optional. The line above the grid asks the next step (`6 × 3 = ?`); Help me or a wrong answer marks its squares with ?. Finished working fills the answer box |
 | `js/scheduler.js` | Quick practice: picks the next sum (no-repeat window, wrong sums back) |
 | `practice/<topic>.js` | One topic's quick-practice type: title, example, and `groups(rules)`, the lists of valid sums (each list has an equal chance) |
 | `js/work.js` | Copybook working for each question type (the 👀 helper) |
