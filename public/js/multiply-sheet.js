@@ -5,6 +5,7 @@
    mount(host, { a, b, onComplete, onDone }): onComplete(product) when all working is right; onDone(product) from the Done button. */
 globalThis.MultiplySheet = (() => {
   const ARROW = '<svg viewBox="0 0 34 28" aria-hidden="true"><path d="M3 14h24M18 4l10 10-10 10" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  const DEMO_VIDEO = "media/multiplication-grid-fades.mp4";
   const QMARK = "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Ctext x='10' y='15.5' text-anchor='middle' font-family='Verdana,sans-serif' font-weight='700' font-size='15' fill='%23b08308'%3E%3F%3C/text%3E%3C/svg%3E\")";
   const template = `<style>
   :host { color-scheme: light; --bg:#f3f7f0; --ink:#1d2a22; --muted:#5e6f63; --paper:#fff; --grid:#cfe2f0;
@@ -20,6 +21,17 @@ globalThis.MultiplySheet = (() => {
   #ask { margin:0; min-height:1.9em; display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:.3em; font-size:1.35em; font-weight:700; text-align:center; }
   #ask .done { color:var(--leaf); }
   .instruction { margin:0; color:var(--muted); font-size:.85em; text-align:center; }
+  .demo-link { min-height:28px; padding:0 4px; border:0; background:transparent; color:var(--leaf); font-weight:700; text-decoration:underline; text-underline-offset:.17em; }
+  .demo-link:hover { color:var(--ink); }
+  .demo-dialog { width:min(36rem, calc(100% - 2rem), calc(106dvh - 5.7rem)); max-height:calc(100dvh - 2rem); padding:12px; border:1px solid var(--grid); border-radius:14px; background:var(--paper); color:var(--ink); }
+  .demo-dialog::backdrop { background:rgb(17 28 22 / 58%); }
+  .demo-header { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:8px; }
+  .demo-header h2 { margin:0; font-size:1rem; }
+  .demo-close { min-height:32px; padding:1px 9px; border:1px solid var(--grid); border-radius:7px; background:var(--paper); font-size:.85em; }
+  .demo-close:hover { background:var(--soft); }
+  .demo-player { display:block; width:100%; aspect-ratio:592 / 560; border-radius:8px; background:var(--bg); }
+  .demo-error { margin:8px 0 0; font-size:.85em; }
+  .demo-error a { color:var(--leaf); }
   #grid { display:grid; grid-template-columns:repeat(var(--cols),var(--cell)); border-left:1px solid var(--grid); border-top:1px solid var(--grid); background:var(--paper); }
   .square { display:block; min-width:0; width:var(--cell); height:100%; padding:0; border:0; border-right:1px solid var(--grid); border-bottom:1px solid var(--grid);
     border-radius:0; background:transparent; text-align:center; font:700 calc(var(--cell)*.78)/1 var(--hand); color:var(--ink); caret-color:var(--ink); }
@@ -45,19 +57,41 @@ globalThis.MultiplySheet = (() => {
 </style>
 <main class="wrap">
   <p id="ask" aria-live="polite"></p>
-  <p class="instruction">Use any square. Enter or → checks your working.</p>
+  <p class="instruction">Use any square. Enter or → checks your working. <button id="watch-demo" class="demo-link" type="button" aria-haspopup="dialog">Watch demo</button></p>
   <div id="grid" role="group"></div>
   <div class="controls">
     <button class="help" id="help" type="button">Help me</button>
     <button class="go" id="go" type="button" aria-label="Check working">${ARROW}</button>
     <button class="more" id="more" type="button">More rows</button>
   </div>
-</main>`;
+</main>
+<dialog id="demo-dialog" class="demo-dialog" aria-labelledby="demo-title">
+  <div class="demo-header">
+    <h2 id="demo-title">Multiplication demo</h2>
+    <form method="dialog"><button class="demo-close" type="submit" autofocus>Close</button></form>
+  </div>
+  <video id="demo-player" class="demo-player" controls playsinline preload="metadata" aria-label="Worked example of 28 multiplied by 23"></video>
+  <p id="demo-error" class="demo-error" role="status" hidden>The video could not play. <a href="${DEMO_VIDEO}" download>Download MP4</a></p>
+</dialog>`;
 
   const mount = (host, { a, b, onComplete, onDone } = {}) => {
     const doc = host.ownerDocument, root = host.shadowRoot || host.attachShadow({ mode: "open" });
     root.innerHTML = template;
     const $ = (id) => root.getElementById(id);
+    const demo = $("demo-dialog"), video = $("demo-player"), watchDemo = $("watch-demo");
+    watchDemo.addEventListener("click", () => {
+      demo.showModal();
+      if (!video.hasAttribute("src") || video.error) {
+        $("demo-error").hidden = true;
+        video.src = DEMO_VIDEO;
+        video.load();
+      }
+    });
+    video.addEventListener("error", () => { $("demo-error").hidden = false; });
+    demo.addEventListener("close", () => {
+      video.pause();
+      if (host.isConnected) watchDemo.focus();
+    });
     const M = globalThis.Multiply, L = M.build(a, b), grid = $("grid"), ask = $("ask"), cols = L.cols;
     const syncTheme = () => { const theme = doc.documentElement.dataset.theme; if (theme) host.dataset.theme = theme; else delete host.dataset.theme; };
     syncTheme();
@@ -227,7 +261,12 @@ globalThis.MultiplySheet = (() => {
       review: () => evaluate(),
       step: () => current(),
       steps: () => L.steps.length,
-      destroy: () => { sizeObserver.disconnect(); themeObserver.disconnect(); },
+      destroy: () => {
+        if (demo.open) demo.close();
+        video.pause();
+        sizeObserver.disconnect();
+        themeObserver.disconnect();
+      },
     };
   };
   return { mount };
