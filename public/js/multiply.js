@@ -13,6 +13,8 @@
              cells  where the answer's digits go, in typing order (a carry cell first, then the digit in its row)
              side   true: the answer goes in boxes beside the question (6 × 2 = 12 before "12 + 1"), with no cells in the grid
              look   the written digits the question uses
+             operator   the sign shown between grouped operands
+             carry   the separate carry term, with its expected digit
              cross  carries crossed out when the step starts (the old carry, when the second row starts)
    Example 23 × 86: 6 × 3 = 18 (carry 1, write 8), 6 × 2 = 12, 12 + 1 = 13, write 0, 8 × 3 = 24 (carry 2, write 4),
    8 × 2 = 16, 16 + 2 = 18, then 8 + 0, 3 + 4, 1 + 8, write 1: 1978. */
@@ -40,17 +42,17 @@ globalThis.Multiply = (() => {
     const row = (m, mCol, r, ones, color, carryRow) => {
       const p = m * a0, carry = Math.floor(p / 10);
       const first = carry ? [{ r: carryRow, c: 3, color: COLOR.carry }, { r, c: ones, color }] : [{ r, c: ones, color }];
-      steps.push({ q: [t(m, color), t("×"), t(a0), t("= ?")], cells: first, answer: String(p), look: [{ r: R.b, c: mCol }, { r: R.a, c: 4 }] });
+      steps.push({ q: [t(m, color), t("×"), t(a0), t("= ?")], cells: first, answer: String(p), operator: "×", look: [{ r: R.b, c: mCol }, { r: R.a, c: 4 }] });
       keep(first.slice(-1), String(p % 10));
       const tens = m * a1;
       if (carry) {
-        steps.push({ q: [t(m, color), t("×"), t(a1), t("= ?")], cells: [], answer: String(tens), side: true, look: [{ r: R.b, c: mCol }, { r: R.a, c: 3 }] });
+        steps.push({ q: [t(m, color), t("×"), t(a1), t("= ?")], cells: [], answer: String(tens), side: true, operator: "×", look: [{ r: R.b, c: mCol }, { r: R.a, c: 3 }] });
         const cells = place(tens + carry, r, ones - 1, color).map(({ r, c, color }) => ({ r, c, color }));
-        steps.push({ q: [t(tens), t("+"), t(carry, COLOR.carry), t("= ?")], cells, answer: String(tens + carry), look: [{ r: carryRow, c: 3 }] });
+        steps.push({ q: [t(tens), t("+"), t(carry, COLOR.carry), t("= ?")], cells, answer: String(tens + carry), operator: "+", look: [], carry: { r: carryRow, c: 3, x: String(carry) } });
         keep(cells, String(tens + carry));
       } else {
         const cells = place(tens, r, ones - 1, color).map(({ r, c, color }) => ({ r, c, color }));
-        steps.push({ q: [t(m, color), t("×"), t(a1), t("= ?")], cells, answer: String(tens), look: [{ r: R.b, c: mCol }, { r: R.a, c: 3 }] });
+        steps.push({ q: [t(m, color), t("×"), t(a1), t("= ?")], cells, answer: String(tens), operator: "×", look: [{ r: R.b, c: mCol }, { r: R.a, c: 3 }] });
         keep(cells, String(tens));
       }
       return carry;
@@ -60,7 +62,7 @@ globalThis.Multiply = (() => {
     const carry1 = row(b0, 4, R.row1, ONES, COLOR.row1, R.carry1);
     /* Second row: a 0 holds the ones place, then a × the tens digit of b. The old carry is crossed out. */
     const zero = { r: R.row2, c: ONES, color: COLOR.row2 };
-    steps.push({ q: [t("Write"), t("0", COLOR.row2), t("to hold the ones place")], cells: [zero], answer: "0", look: [], cross: carry1 ? [{ r: R.carry1, c: 3 }] : [] });
+    steps.push({ q: [t("Write"), t("0", COLOR.row2), t("to hold the ones place")], cells: [zero], answer: "0", look: [{ r: R.b, c: 3 }], cross: carry1 ? [{ r: R.carry1, c: 3 }] : [] });
     keep([zero], "0");
     row(b1, 3, R.row2, ONES - 1, COLOR.row2, R.carry2);
 
@@ -71,7 +73,8 @@ globalThis.Multiply = (() => {
       const terms = [];
       if (written.has(R.row1 + "," + c)) terms.push({ v: written.get(R.row1 + "," + c), color: COLOR.row1, cell: { r: R.row1, c } });
       if (written.has(R.row2 + "," + c)) terms.push({ v: written.get(R.row2 + "," + c), color: COLOR.row2, cell: { r: R.row2, c } });
-      if (carry) terms.push({ v: carry, color: COLOR.carry, cell: { r: R.addCarry, c } });
+      const carryTerm = carry ? { r: R.addCarry, c, x: String(carry) } : undefined;
+      if (carryTerm) terms.push({ v: carry, color: COLOR.carry, cell: carryTerm });
       if (!terms.length) break;
       const s = terms.reduce((x, term) => x + term.v, 0);
       carry = Math.floor(s / 10);
@@ -79,7 +82,7 @@ globalThis.Multiply = (() => {
       const q = terms.length === 1
         ? [t("Write"), t(terms[0].v, terms[0].color)]
         : [...terms.flatMap((term, i) => (i ? [t("+"), t(term.v, term.color)] : [t(term.v, term.color)])), t("= ?")];
-      steps.push({ q, cells, answer: String(s), look: terms.map((term) => term.cell) });
+      steps.push({ q, cells, answer: String(s), operator: terms.length > 1 ? "+" : undefined, look: terms.filter((term) => term.cell !== carryTerm).map((term) => term.cell), carry: carryTerm });
       keep(cells.slice(-1), String(s % 10));
       if (carry) addCarries[c - 1] = carry;
     }
