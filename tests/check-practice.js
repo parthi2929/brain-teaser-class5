@@ -19,8 +19,8 @@ const seeded = (seed) => () => ((seed = (seed * 48271) % 2147483647) / 214748364
 const digits = (x) => String(x).length;
 
 const types = E.PRACTICE.flatMap((p) => p.types);
-if (types.length !== 1 || types[0].id !== "div") fail(`expected one type "div", found ${types.map((t) => t.id)}`);
-const div = types[0];
+if (types.length !== 2 || !["div", "mul"].every((id) => types.some((t) => t.id === id))) fail(`expected Division and Multiplication, found ${types.map((t) => t.id)}`);
+const div = types.find((t) => t.id === "div");
 const keysOf = (rules) => div.groups({ ...S.DEFAULTS, ...rules }).map((g) => g.map(([n, d]) => n + "/" + d));
 
 // 1. Every sum: 3-digit dividend, divisor digits as set, quotient at least 2, the right answer passes.
