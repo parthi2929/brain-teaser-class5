@@ -42,6 +42,53 @@ assert.strictEqual(ctx.DivisionReview.answer(L,wrong,id=>completeCells.get(id)),
 assert.strictEqual(ctx.DivisionReview.answer(L,partial,id=>completeCells.get(id)),null);
 completeCells.set(3,'4');
 assert.strictEqual(ctx.DivisionReview.answer(L,correct,id=>completeCells.get(id)),null,'stale completed answer accepted');
+
+const shortcut = ctx.LongDiv.build(830,8);
+const compact = [[0,'103'],[2,'8'],[3,'030'],[4,'024'],[5,'006']];
+const reviewShortcut = (list, bindings) => ctx.DivisionReview.review(shortcut,rows(list),{bindings});
+const compactReview = reviewShortcut(compact);
+assert.strictEqual(compactReview.complete,true,'screenshot layout failed');
+const compactCells = new Map(rows(compact).flatMap(t=>t.cells.map(c=>[c.id,c.value])));
+assert.deepStrictEqual(JSON.parse(JSON.stringify(ctx.DivisionReview.answer(shortcut,compactReview,id=>compactCells.get(id)))),{q:103,r:6});
+assert.strictEqual(reviewShortcut([[0,'103'],[2,'8'],[3,'30',3],[4,'24',3],[5,'6',4]]).complete,true,'omitted leading zero failed');
+assert.strictEqual(reviewShortcut([[0,'103'],[2,'8'],[3,'03'],[4,'30',3],[5,'24',3],[6,'6',4]]).complete,true,'separately written partial dividend failed');
+assert.strictEqual(reviewShortcut([[0,'103'],[2,'8'],[3,'03'],[4,'0',3],[5,'30',3],[6,'24',3],[7,'6',4]]).complete,true,'explicit zero product failed');
+
+const badQuotient = reviewShortcut([[0,'113'],...compact.slice(1)]);
+assert.strictEqual(badQuotient.error.phase,'quotient');
+assert.deepStrictEqual(Array.from(badQuotient.error.ids),[3]);
+assert(badQuotient.checked.includes(63),'earlier brought-down digit was lost');
+assert(badQuotient.dependent.includes(64),'later digit was not left pending');
+const badCarry = reviewShortcut([...compact.slice(0,2),[3,'031'],...compact.slice(3)]);
+assert.strictEqual(badCarry.error.phase,'down');
+assert.deepStrictEqual(Array.from(badCarry.error.ids),[64]);
+assert(badCarry.checked.includes(62)&&badCarry.checked.includes(63),'correct prefix was not checked');
+const badFirstCarry = reviewShortcut([...compact.slice(0,2),[3,'040'],...compact.slice(3)]);
+assert.strictEqual(badFirstCarry.next,3,'first wrong brought-down digit was skipped');
+assert.deepStrictEqual(Array.from(badFirstCarry.error.ids),[63]);
+assert(badFirstCarry.checked.includes(62)&&badFirstCarry.dependent.includes(64));
+const badProduct = reviewShortcut([...compact.slice(0,3),[4,'025'],compact[4]]);
+assert.strictEqual(shortcut.steps[badProduct.next].q,'3 × 8 = ?');
+assert.deepStrictEqual(Array.from(badProduct.error.ids),[84]);
+assert(badProduct.dependent.includes(104),'later remainder was not left pending');
+const corrected = reviewShortcut(compact,new Map(badProduct.accepted.map(a=>[a.index,a])));
+assert.strictEqual(corrected.complete,true,'correction with saved bindings failed');
+const unfinished = reviewShortcut(compact.slice(0,3));
+assert.strictEqual(unfinished.missing,true);
+assert.strictEqual(unfinished.error,null);
+assert.strictEqual(shortcut.steps[unfinished.next].q,'3 × 8 = ?');
+const consecutiveZeros = ctx.LongDiv.build(8030,8);
+assert.strictEqual(ctx.DivisionReview.review(consecutiveZeros,rows([[0,'1003'],[2,'8'],[3,'0030'],[4,'24',4],[5,'6',5]])).complete,true);
+const allZeroRows = ctx.LongDiv.build(8000,8);
+const abbreviatedZeros = [[0,'1000'],[2,'8'],[3,'0000'],[4,'0',5],[5,'0',5]];
+assert.strictEqual(ctx.DivisionReview.review(allZeroRows,rows(abbreviatedZeros)).complete,true,'compact zero row failed');
+const paddedZeros = [[0,'1000'],[2,'8'],[3,'0000'],[4,'0'],[5,'00'],[6,'0'],[7,'00'],[8,'0'],[9,'0']];
+const fullZeros = ctx.DivisionReview.review(allZeroRows,rows(paddedZeros));
+assert.strictEqual(fullZeros.complete,true,'explicit zero rows failed');
+assert(fullZeros.checked.includes(182),'the explicit remainder was not checked');
+const nonzeroCycle = ctx.LongDiv.build(892,8);
+assert.strictEqual(ctx.DivisionReview.review(nonzeroCycle,rows([[0,'111'],[2,'8'],[3,'092']])).error.phase,'subtract');
+
 for (let n=100;n<=999;n+=17) for (let d=2;d<=19;d++) {
   const lesson=ctx.LongDiv.build(n,d), lines=[[0,String(lesson.q)]];
   let row=2;
