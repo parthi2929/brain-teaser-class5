@@ -34,19 +34,39 @@
     padding-right: max(16px, env(safe-area-inset-right, 0px));
   }
   header { display: flex; align-items: center; gap: 0.5em; }
-  h1 { margin: 0; font-size: 1.5em; flex: 1; cursor: pointer; }
+  h1 { margin: 0; font-size: clamp(1.15rem, 1rem + .75vw, 1.75rem); line-height: 1.3; flex: 1; }
   .icon { border: 0; background: none; font-size: 1.2em; padding: 0.2em 0.4em; border-radius: 8px; color: var(--muted); }
   .gear-menu { display: flex; flex-wrap: wrap; gap: 0.5em; padding: 0.6em 0; border-bottom: 2px solid var(--line); }
   .gear-menu button, .small { border: 2px solid var(--edge); background: var(--field); border-radius: 8px; padding: 0.15em 0.7em; font-size: 0.85em; }
 
-  /* Home */
-  .tiles { display: grid; gap: 0.8em; margin-top: 1em; }
-  .tile {
-    display: flex; align-items: center; gap: 0.7em; padding: 0.8em 1em; border: 0; border-radius: 14px;
-    background: var(--leaf); color: var(--on-leaf); font-size: 1.3em; font-weight: 700; text-align: left;
+  /* Category catalogue: compact actions and a wrapping test list. */
+  .page:has(#home:not([hidden])) { max-width: 68rem; }
+  .page > header { min-height:44px; padding-bottom:16px; border-bottom:1px solid var(--line); gap:16px; }
+  .home-back { display:inline-flex; align-items:center; justify-content:center; gap:8px; min-height:44px; padding:8px 12px;
+    border:1px solid var(--edge); border-radius:8px; background:var(--field); font-size:16px; font-weight:700; }
+  .home-back svg { flex:none; }
+  .home-intro { margin:16px 0 24px; color:var(--muted); font-size:.8em; }
+  .topic { display:grid; grid-template-columns:minmax(140px,.8fr) minmax(240px,1.2fr) minmax(0,1.6fr); align-items:center; gap:20px;
+    padding:20px 0; border-bottom:1px solid var(--line); }
+  .topic h2 { margin:0; color:var(--ink); font-size:1em; line-height:1.35; overflow-wrap:anywhere; }
+  .topic-actions,.topic-tests { display:flex; align-items:center; flex-wrap:wrap; gap:8px; min-width:0; }
+  .category-action,.test-link { display:inline-flex; align-items:center; justify-content:center; min-height:44px; padding:8px 12px;
+    border:1px solid var(--edge); border-radius:8px; background:var(--field); font-size:16px; font-weight:700; line-height:1.35; }
+  .practice-action { background:var(--leaf-soft); border-color:var(--leaf); }
+  .category-action:hover,.test-link:hover,.home-back:hover { background:var(--leaf-soft); border-color:var(--leaf); }
+  button:focus-visible { outline:3px solid var(--leaf); outline-offset:3px; }
+  @media (max-width: 800px) {
+    .topic { grid-template-columns:minmax(120px,.7fr) minmax(0,1.5fr); gap:12px 20px; }
+    .topic-tests { grid-column:2; }
   }
-  .tile.alt { background: var(--field); color: var(--ink); border: 2px solid var(--edge); }
-  .tile svg { flex: none; }
+  @media (max-width: 520px) {
+    .page > header { gap:12px; flex-wrap:wrap; }
+    .topic { grid-template-columns:minmax(0,1fr); gap:12px; padding-block:16px; }
+    .topic-tests { grid-column:1; }
+    .home-intro { margin-bottom:8px; }
+    .category-action,.test-link { font-size:15px; }
+    .page > header .user { margin-left:auto; }
+  }
 
   /* Visual player */
   .vis { margin-top: 0.6em; }
@@ -174,7 +194,6 @@
   .frac { display: inline-flex; flex-direction: column; align-items: center; vertical-align: middle; margin-inline: 0.12em; font-size: 0.82em; font-weight: 700; line-height: 1.1; }
   .frac-n { padding-inline: 0.22em; border-bottom: 2px solid currentColor; }
   .frac-d { padding-inline: 0.22em; }
-  .tile small { display: block; font-size: 0.6em; font-weight: 400; opacity: 0.8; }
   .settings { display: grid; gap: 0.3em; font-size: 0.85em; }
   .settings label { display: flex; gap: 0.4em; align-items: center; }
 
@@ -231,10 +250,6 @@
   .vis .tview:has(.bagframe) { min-height: 0; }
   .q.unsure .mark { color: var(--muted); }
 
-  /* Home: one block per topic */
-  .topic { margin-top: 1.1em; }
-  .topic h2 { margin: 0 0 0.3em; font-size: 1.1em; color: var(--muted); }
-  .topic .tiles { margin-top: 0; grid-template-columns: repeat(auto-fit, minmax(9em, 1fr)); }
   .learnframe { height: min(86vh, 760px); margin-top: 0.6em; }
 
   /* The 👀 helper: picture on top, copybook working below */
@@ -283,7 +298,6 @@
   .q.closed .box { background: var(--wrong-soft); border-color: var(--wrong); }
 
   /* Quick practice */
-  .tile.qp { background: var(--leaf-soft); color: var(--ink); border: 2px solid var(--leaf); }
   .qpview { display: grid; justify-items: center; gap: 0.6em; margin-top: 1.5em; }
   .qpcount { min-height: 1.4em; }
   .qpcount .okc { color: var(--leaf); }
@@ -342,3 +356,17 @@
 
   .next-question { display: inline-flex; align-items: center; justify-content: center; gap: .5em; padding: .4em .8em; border: 0; border-radius: 12px; background: var(--leaf); color: var(--on-leaf); font-size: .85em; font-weight: 700; }
   .next-question svg { flex: none; }
+
+  /* Averages Quick practice uses a single clear question and answer form. */
+  .qpview.qp-basic { display:block; max-width:40rem; margin:32px auto 0; }
+  .average-question { margin:0 0 24px; text-align:center; font-size:1.25em; font-weight:700; line-height:1.5; }
+  .qp-basic .qpform-hint { margin-top:12px; text-align:center; }
+
+  /* Learn uses the same arithmetic, square inputs and coach as Quick practice. */
+  .lesson-navigation { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px; margin-block:16px; }
+  .lesson-navigation .small { min-height:44px; font-size:15px; }
+  .lesson-navigation button:disabled { opacity:.5; cursor:default; }
+  .lesson-navigation p { margin:0; font-size:15px; color:var(--muted); }
+  .lesson-question { margin:16px 0 8px; font-size:1em; font-weight:700; line-height:1.5; }
+  .lesson-method { margin:0 0 16px; font-size:.75em; color:var(--muted); }
+  @media (max-width:520px) { .lesson-navigation { gap:8px; } .lesson-navigation p { order:-1; width:100%; } }

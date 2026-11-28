@@ -26,6 +26,7 @@ jobs:
           node tests/check-division-coach.js
           node tests/check-division-review.js
           node tests/check-practice-navigation.js
+          node tests/check-average-practice.js
       - name: Build public app
         run: node scripts/build-pages.js
       - uses: actions/upload-pages-artifact@v3

@@ -130,43 +130,39 @@
   modal.addEventListener("click", (e) => { if (e.target === modal) closeVis(); });
 
   /* ---- home: one block per topic, Learn first, then its tests ---- */
-  const LEARN_ICON = `<svg width="44" height="34" viewBox="0 0 56 44" aria-hidden="true"><g stroke="rgba(0,0,0,.25)">
-    <rect x="4" y="30" width="12" height="12" rx="3" fill="#6b9cf0"/><rect x="4" y="16" width="12" height="12" rx="3" fill="#6b9cf0"/>
-    <rect x="22" y="30" width="12" height="12" rx="3" fill="#f39a4f"/><rect x="22" y="16" width="12" height="12" rx="3" fill="#6b9cf0"/>
-    <rect x="40" y="30" width="12" height="12" rx="3" fill="#b18ae6"/><rect x="40" y="16" width="12" height="12" rx="3" fill="#f39a4f"/></g></svg>`;
   const renderHome = () => $("topics").replaceChildren(...E.TOPICS.map((topic) => {
     const tests = E.TESTS.filter((t) => t.topic === topic.id && !settings().hiddenTests.includes(t.id));
-    if (!tests.length && !topic.learn && !E.PRACTICE.some((p) => p.topic === topic.id)) return "";
+    const practice = E.PRACTICE.find(p => p.topic === topic.id);
+    if (!tests.length && !topic.learn && !practice) return "";
     const block = make("section", "topic");
-    block.append(make("h2", "", topic.title));
-    const tiles = make("div", "tiles");
-    if (topic.learn) {
-      const b = make("button", "tile", `${LEARN_ICON}<span>Learn<small>${topic.learn.hint || ""}</small></span>`);
-      b.type = "button";
-      b.dataset.go = "learn:" + topic.id;
-      tiles.append(b);
-    }
-    if (E.PRACTICE.some((p) => p.topic === topic.id)) {
-      const b = make("button", "tile qp", `<span>⚡ Quick practice<small>one sum at a time</small></span>`);
-      b.type = "button";
-      b.dataset.go = "qp:" + topic.id;
-      tiles.append(b);
-    }
-    tests.forEach((t) => {
-      const b = make("button", "tile alt", `<span>${t.title}</span>`);
-      b.type = "button";
-      b.dataset.go = t.id;
-      tiles.append(b);
-    });
-    block.append(tiles);
+    const heading = make("h2", "", topic.title);
+    heading.id = 'topic-' + topic.id;
+    block.setAttribute('aria-labelledby', heading.id);
+    const actions = make("div", "topic-actions");
+    const action = (label, route, cls) => {
+      const b = make("button", cls, label);
+      b.type = "button"; b.dataset.go = route;
+      b.setAttribute('aria-label', topic.title + ': ' + label);
+      return b;
+    };
+    if (topic.learn) actions.append(action('Learn', 'learn:' + topic.id, 'category-action'));
+    if (practice) actions.append(action('Quick practice', 'qp:' + topic.id, 'category-action practice-action'));
+    const list = make('div', 'topic-tests');
+    list.setAttribute('role', 'group'); list.setAttribute('aria-label', topic.title + ' tests');
+    tests.forEach(t => list.append(action(t.title, t.id, 'test-link')));
+    block.append(heading, actions, list);
     return block;
   }));
   renderHome();
   globalThis.Account.onChange(renderHome);
   const SECTIONS = ["home", "learn", "practice", "account", "quick"];
   const showLearn = (topic) => {
-    $("home-link").textContent = topic.title;
-    if (topic.learn.page) {
+    $("home-link").textContent = topic.title + " · Learn";
+    $('learn').lesson?.destroy();
+    if (topic.learn.worksheet) {
+      $('learn').className = '';
+      $('learn').lesson = globalThis.DivisionLearn.mount($('learn'), { onFinish: () => go('home') });
+    } else if (topic.learn.page) {
       const f = make("iframe", "bagframe learnframe");
       f.src = topic.learn.page;
       f.title = topic.title;
@@ -174,25 +170,32 @@
       $("learn").replaceChildren(f);
     } else P.play($("learn"), topic.learn.steps(), () => go("home"));
   };
-  const go = (where) => {
+  let quickRequest = 0;
+  const go = (where, { historyMode = "push" } = {}) => {
     navigated = true;
-    history.replaceState(null, '', location.pathname + location.search + (where === 'home' ? '' : '#' + where));
+    const url = location.pathname + location.search + (where === 'home' ? '' : '#' + where);
+    if (historyMode !== 'none' && url !== location.pathname + location.search + location.hash) history[historyMode === 'replace' ? 'replaceState' : 'pushState'](null, '', url);
+    if (!modal.hidden) closeVis();
+    clearTimeout(quick?.cur?.advanceTimer);
     const test = E.TESTS.find((t) => t.id === where);
     const topic = where.startsWith("learn:") && E.TOPICS.find((t) => "learn:" + t.id === where);
     const qp = where.startsWith("qp:") && E.PRACTICE.find((p) => "qp:" + p.topic === where.split(":").slice(0, 2).join(":"));
     const sec = test ? "practice" : topic ? "learn" : qp ? "quick" : where;
     SECTIONS.forEach((s) => ($(s).hidden = s !== sec));
+    $('home-back').hidden = sec === 'home';
+    if (sec !== 'learn') $('learn').lesson?.destroy();
+    if (!qp) { quickRequest++; $('qp-working')?.sheet?.destroy(); }
     window.scrollTo(0, 0);
     if (qp) startQuick(qp, qp.types[0]); /* one type per topic for now: she never chooses */
     else if (test) startTest(test);
     else if (topic) showLearn(topic);
-    else $("home-link").textContent = "Brain Teaser";
+    else $("home-link").textContent = sec === "home" ? "Brain Teaser (Class 5)" : "My account";
   };
   document.addEventListener("click", (e) => {
     const t = e.target.closest("[data-go]");
     if (t) go(t.dataset.go);
   });
-  $("home-link").addEventListener("click", () => go("home"));
+  addEventListener('popstate', () => go(location.hash.slice(1) || 'home', { historyMode:'none' }));
 
   /* ---- practice ---- */
   let slots = [], current = null; /* current = { test, run } */
@@ -412,7 +415,7 @@
     return row;
   };
   const startTest = (test) => {
-    $("home-link").textContent = test.title;
+    $("home-link").textContent = (E.TOPICS.find(t => t.id === test.topic)?.title || "Practice") + " · " + test.title;
     slots = test.generators.map((gen) => ({ gen, q: E.nextQuestion(gen), done: false, busy: false, firstTry: true, hinted: false }));
     current = { test, run: globalThis.Records.start(test, slots.map((s) => ({ type: s.gen.type, q: s.q }))) };
     $('test-sheets').querySelectorAll('.division-working').forEach(host=>host.sheet?.destroy());
@@ -432,7 +435,7 @@
   const groupKeys = {};
   const groupsOf = (type, rules) => {
     const id = type.id + ":" + rules.divisorDigits;
-    groupKeys[id] ||= type.groups(rules).map((g) => g.map(([n, d]) => n + "/" + d));
+    groupKeys[id] ||= type.groups(rules).map((g) => g.map(numbers => numbers.join("/")));
     return groupKeys[id];
   };
   const rulesOf = (type) => ({ ...globalThis.Scheduler.DEFAULTS, ...((settings().practice || {})[type.id] || {}) });
@@ -469,32 +472,37 @@
   };
   const startQuick = async (qp, type) => {
     const topic = E.TOPICS.find((t) => t.id === qp.topic);
-    $("home-link").textContent = (topic ? topic.title : type.title) + " ⚡";
+    const request = ++quickRequest;
+    $("home-link").textContent = (topic ? topic.title : type.title) + " · Quick practice";
     const box = $("quick");
     $('qp-working')?.sheet?.destroy();
     box.replaceChildren(make("p", "", "…"));
     const state = await loadState(type);
+    if (request !== quickRequest || box.hidden) return;
     const shownHistory=restoreShown(type);
     if(shownHistory && (shownHistory.shownCount || 0)>=(state.shownCount || 0)) {
       ['shownCount','lastShown','recentShown','wrongShownAt'].forEach(key=>{if(shownHistory[key]!==undefined) state[key]=shownHistory[key];});
     }
     quick = { qp, type, state, right: 0, wrong: 0 };
-    const view = make("div", "qpview");
+    const division = !type.question;
+    const view = make("div", "qpview" + (division ? "" : " qp-basic"));
     view.innerHTML = `
       <div class="qpquestion">
         <div class="qpcount" id="qp-count"></div>
+        ${division ? '' : '<p class="average-question" id="qp-sum"></p>'}
         <form class="qpform" id="qp-form" novalidate>
-          <span class="qpsum" id="qp-sum"></span> =
+          ${division ? '<span class="qpsum" id="qp-sum"></span> =' : '<label for="qp-box">Average</label>'}
           <input class="box qpbox" id="qp-box" type="text" inputmode="numeric" autocomplete="off" aria-label="Answer">
           ${type.remainder ? '<span class="qpremainder"><span class="qpr">r</span><input class="box qpbox qprbox" id="qp-r" type="text" inputmode="numeric" autocomplete="off" aria-label="Remainder"></span>' : ""}
           <button class="check" type="submit">Check</button>
           <span class="mark" id="qp-mark" aria-live="polite"></span>
         </form>
+        <p class="qpform-hint" id="qp-hint" role="status"></p>
         <div class="qpafter" id="qp-after">
           <button class="next-question" id="qp-next" type="button" aria-label="Next question">Next question ${NEXT_ARROW}</button>
         </div>
       </div>
-      <aside class="division-panel" aria-label="${type.title} working"><h2>Working</h2><div id="qp-sheet-host"></div></aside>`;
+      ${division ? `<aside class="division-panel" aria-label="${type.title} working"><h2>Working</h2><div id="qp-sheet-host"></div></aside>` : ''}`;
     box.replaceChildren(view);
     $("qp-form").addEventListener("submit", (e) => { e.preventDefault(); quickCheck(); });
     $('qp-form').addEventListener('input', () => {
@@ -508,6 +516,7 @@
     quickAsk();
   };
   const quickAsk = () => {
+    if (!quick || $('quick').hidden) return;
     clearTimeout(quick.cur?.advanceTimer);
     const rules = rulesOf(quick.type);
     const { key, repeat } = globalThis.Scheduler.next(quick.state, groupsOf(quick.type, rules), { ...rules, fresh: !quick.cur });
@@ -525,6 +534,10 @@
         onComplete: answer => { if (quick?.cur !== cur || cur.busy || $('qp-box').readOnly) return; $('qp-box').value = String(answer); quickCheck(true); },
         onDone: () => { if (quick?.cur === cur && $('qp-form').classList.contains('done')) quickAsk(); },
       });
+    } else if (quick.type.question) {
+      const question = quick.type.question(key);
+      quick.cur = { key, question, repeat, busy:false };
+      $("qp-sum").textContent = question.text;
     } else {
       const [n, d] = key.split("/").map(Number);
       quick.cur = { key, n, d, repeat, busy: false };
@@ -535,6 +548,7 @@
       $('qp-sheet-host').replaceChildren(frame.loadingNote, frame);
       frame.start();
     }
+    $('qp-hint').textContent = '';
     $("qp-mark").textContent = "";
     delete $("qp-mark").dataset.working;
     $("qp-after").hidden = false;
@@ -549,7 +563,7 @@
     if (c.busy || b.readOnly) return;
     /* 2 boxes: quotient and remainder; an empty remainder box counts as 0. */
     const given = b.value.trim() + (rb && rb.value.trim() ? " r " + rb.value.trim() : "");
-    const result = b.value.trim() ? (c.check ? c.check(given) : E.checkDivision(c.n, c.d, given)) : "unclear";
+    const result = b.value.trim() ? (c.check ? c.check(given) : c.question ? E.check(c.question, given) : E.checkDivision(c.n, c.d, given)) : "unclear";
     if (result === "unclear") { b.focus(); return; }
     const ok = result === "right";
     c.attempted = true;
@@ -576,7 +590,8 @@
       $("qp-form").classList.add("wrong");
       $("qp-after").hidden = false;
       c.busy = false;
-      askWorksheet($('qp-working'));
+      if(c.question) $('qp-hint').textContent = 'Add the numbers, then divide the total by how many numbers there are.';
+      else askWorksheet($('qp-working'));
     }
   };
 
@@ -584,7 +599,10 @@
   const openStart = () => {
     if(navigated) return;
     const start=initialRoute;
-    if (start && (SECTIONS.includes(start) || start.startsWith("learn:") || start.startsWith("qp:") || E.TESTS.some((t) => t.id === start))) go(start);
+    if (start && (SECTIONS.includes(start) || start.startsWith("learn:") || start.startsWith("qp:") || E.TESTS.some((t) => t.id === start))) {
+      if (start !== 'home') history.replaceState(null, '', location.pathname + location.search);
+      go(start);
+    }
   };
   globalThis.App = { slots: () => slots, go, quick: () => quick, openStart };
 })();
