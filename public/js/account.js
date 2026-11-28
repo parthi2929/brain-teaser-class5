@@ -182,7 +182,7 @@ globalThis.Account = (() => {
         const sums = t.groups(r).map((g) => g.length);
         const digits = `<select name="qp:${t.id}:divisorDigits"><option value="1"${r.divisorDigits === 2 ? "" : " selected"}>1</option>` +
           `<option value="2"${r.divisorDigits === 2 ? " selected" : ""}>1 to 2</option></select>`;
-        return [`${t.title}<br><small>${t.example}</small>`, digits,
+        return [`${t.title}<br><small>${t.example}</small>`, t.remainder ? digits : "—",
           `${sums.reduce((a, b) => a + b, 0)}<br><small>${sums.join(" + ")}</small>`,
           num(t.id, "noRepeat", r.noRepeat) + " questions", num(t.id, "gapMin", r.gapMin) + " to " + num(t.id, "gapMax", r.gapMax) + " questions",
           num(t.id, "rightTimes", r.rightTimes) + " times"];

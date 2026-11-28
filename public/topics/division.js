@@ -1,6 +1,6 @@
-/* Topic: Division. Learn = the Apple Bag Division lesson (bags.html with its 6 book sums). */
+/* Division Learn: six book examples, using the shared long-division worksheet. */
 globalThis.Engine.registerTopic({
   id: "division",
   title: "Division",
-  learn: { page: "bags.html", hint: "Packing into bags" },
+  learn: { worksheet: true, hint: "Long division" },
 });
