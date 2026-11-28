@@ -1,7 +1,7 @@
 /* Multiplication worksheet: the free square grid beside the Quick practice answer box, used like the Division worksheet.
    The sum is written in the grid from the start. Every other square takes one digit. She writes her working anywhere,
    then Enter or → reviews all of it (Multiply.review): right digits are kept in their row colour, wrong digits turn red.
-   The line above the grid asks the next step (6 × 3 = ?). Help me (or a wrong answer) marks that step's squares with "?".
+   The line above the grid asks the next step (6 × 3 = ?). The grid outlines its operands. Help me (or a wrong answer) marks where to write.
    mount(host, { a, b, onComplete, onDone }): onComplete(product) when all working is right; onDone(product) from the Done button. */
 globalThis.MultiplySheet = (() => {
   const ARROW = '<svg viewBox="0 0 34 28" aria-hidden="true"><path d="M3 14h24M18 4l10 10-10 10" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
@@ -10,9 +10,12 @@ globalThis.MultiplySheet = (() => {
   const template = `<style>
   :host { color-scheme: light; --bg:#f3f7f0; --ink:#1d2a22; --muted:#5e6f63; --paper:#fff; --grid:#cfe2f0;
     --leaf:#2c7a4b; --on-leaf:#fff; --soft:#dcefe0; --wrong:#c62828; --wrong-soft:#fbe4e1; --ask:#fff4bf; --ask-line:#b08308;
+    --multiply-outline:#166851; --add-outline:#6e4685;
     --read:"Andika",Verdana,sans-serif; --hand:"Caveat","Segoe Print",cursive; }
   @media (prefers-color-scheme:dark) { :host(:not([data-theme="light"])) { color-scheme:dark; --bg:#141b16; --ink:#e8f0e9; --muted:#9db0a2; --paper:#1c251f; --grid:#2c4352; --leaf:#6cc48f; --on-leaf:#0e1a12; --soft:#1f3627; --wrong:#ff8a80; --wrong-soft:#3d1f1c; --ask:#4a4216; --ask-line:#d9b63e; } }
   :host([data-theme="dark"]) { color-scheme:dark; --bg:#141b16; --ink:#e8f0e9; --muted:#9db0a2; --paper:#1c251f; --grid:#2c4352; --leaf:#6cc48f; --on-leaf:#0e1a12; --soft:#1f3627; --wrong:#ff8a80; --wrong-soft:#3d1f1c; --ask:#4a4216; --ask-line:#d9b63e; }
+  @media (prefers-color-scheme:dark) { :host(:not([data-theme="light"])) { --multiply-outline:#8edbb6; --add-outline:#d2b5ef; } }
+  :host([data-theme="dark"]) { --multiply-outline:#8edbb6; --add-outline:#d2b5ef; }
   * { box-sizing:border-box; }
   :host { display:block; margin:0; background:var(--bg); color:var(--ink); font:18px/1.4 var(--read); }
   button,input { font:inherit; color:inherit; }
@@ -32,13 +35,19 @@ globalThis.MultiplySheet = (() => {
   .demo-player { display:block; width:100%; aspect-ratio:592 / 560; border-radius:8px; background:var(--bg); }
   .demo-error { margin:8px 0 0; font-size:.85em; }
   .demo-error a { color:var(--leaf); }
+  .grid-wrap { position:relative; }
+  #operands { position:absolute; inset:0; z-index:3; width:100%; height:100%; overflow:visible; pointer-events:none; }
+  .multiply-operands { color:var(--multiply-outline); }
+  .add-operands { color:var(--add-outline); }
+  #operands rect { fill:currentColor; fill-opacity:.07; stroke:currentColor; stroke-width:2; }
+  #operands circle { fill:var(--paper); stroke:currentColor; stroke-width:1; }
+  #operands text { fill:currentColor; font:700 13px/1 system-ui,sans-serif; text-anchor:middle; dominant-baseline:central; }
   #grid { display:grid; grid-template-columns:repeat(var(--cols),var(--cell)); border-left:1px solid var(--grid); border-top:1px solid var(--grid); background:var(--paper); }
   .square { display:block; min-width:0; width:var(--cell); height:100%; padding:0; border:0; border-right:1px solid var(--grid); border-bottom:1px solid var(--grid);
     border-radius:0; background:transparent; text-align:center; font:700 calc(var(--cell)*.78)/1 var(--hand); color:var(--ink); caret-color:var(--ink); }
   span.square { display:grid; place-items:center; }
   .square.small { font-size:calc(var(--cell)*.54); }
   .square.under { box-shadow:inset 0 -3px var(--ink); }
-  .square.look { background:var(--ask); }
   .square:focus { outline:3px solid var(--leaf); outline-offset:-3px; position:relative; z-index:2; }
   .square.checked { box-shadow:inset 0 -2px var(--leaf); }
   .square.under.checked { box-shadow:inset 0 -3px var(--ink); }
@@ -58,7 +67,10 @@ globalThis.MultiplySheet = (() => {
 <main class="wrap">
   <p id="ask" aria-live="polite"></p>
   <p class="instruction">Use any square. Enter or → checks your working. <button id="watch-demo" class="demo-link" type="button" aria-haspopup="dialog">Watch demo</button></p>
-  <div id="grid" role="group"></div>
+  <div class="grid-wrap">
+    <div id="grid" role="group"></div>
+    <svg id="operands" aria-hidden="true"></svg>
+  </div>
   <div class="controls">
     <button class="help" id="help" type="button">Help me</button>
     <button class="go" id="go" type="button" aria-label="Check working">${ARROW}</button>
@@ -93,16 +105,11 @@ globalThis.MultiplySheet = (() => {
       if (host.isConnected) watchDemo.focus();
     });
     const M = globalThis.Multiply, L = M.build(a, b), grid = $("grid"), ask = $("ask"), cols = L.cols;
+    const overlay = $("operands"), view = doc.defaultView;
     const syncTheme = () => { const theme = doc.documentElement.dataset.theme; if (theme) host.dataset.theme = theme; else delete host.dataset.theme; };
     syncTheme();
     grid.setAttribute("aria-label", `${a} × ${b} working. Every empty square is editable.`);
     grid.style.setProperty("--cols", cols);
-    const resize = () => {
-      const room = Math.min(host.clientWidth, root.querySelector(".wrap").clientWidth) - 26;
-      grid.style.setProperty("--cell", Math.max(30, Math.min(56, Math.floor(room / cols))) + "px");
-    };
-    resize();
-    const sizeObserver = new ResizeObserver(resize); sizeObserver.observe(host);
     const themeObserver = new MutationObserver(syncTheme); themeObserver.observe(doc.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
 
     const given = new Map(L.base.map((m) => [m.r + "," + m.c, m.x]));
@@ -168,9 +175,80 @@ globalThis.MultiplySheet = (() => {
       return n;
     };
 
+    const square = ({ r, c }) => cells.get(r + "," + c);
+    const operandShape = (parent, tag, attrs) => {
+      const el = doc.createElementNS("http://www.w3.org/2000/svg", tag);
+      Object.entries(attrs).forEach(([name, value]) => el.setAttribute(name, value));
+      parent.append(el);
+      return el;
+    };
+    let operandKey, visibleOutline;
+    const drawOperands = (review, index, animate = true) => {
+      const step = finished ? undefined : L.steps[index];
+      const sources = step?.look.map((cell) => square(review.phys(cell))) || [];
+      const carry = step?.carry;
+      const carryCells = carry ? [square(carry)] : [];
+      // Free working allows a multiplication carry in either small row.
+      if (carry?.c === 3) carryCells.push(square({ r: 1 - carry.r, c: 3 }));
+      const carrySource = carryCells.find((cell) => cell?.value === carry.x);
+      const key = [step ? index : -1, ...sources.map((cell) => cell?.dataset.row), carrySource?.dataset.row].join("/");
+      if (animate && key === operandKey) return;
+
+      const previous = visibleOutline, hadStep = operandKey !== undefined;
+      const motion = animate && hadStep && !view.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      operandKey = key;
+      visibleOutline = undefined;
+      overlay.replaceChildren();
+      if (motion && previous) {
+        overlay.append(previous);
+        previous.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 110, fill: "both" })
+          .addEventListener("finish", () => previous.remove());
+      }
+      if (!sources.length && !carrySource) return;
+
+      const origin = overlay.getBoundingClientRect();
+      const position = (cell) => {
+        const { left, top, width, height } = cell.getBoundingClientRect();
+        return { x: left - origin.left + width / 2, y: top - origin.top + height / 2, width, height };
+      };
+      const group = operandShape(overlay, "g", { class: step.operator === "+" ? "add-operands" : "multiply-operands" });
+      visibleOutline = group;
+      const mark = (x, y, operator, radius) => {
+        operandShape(group, "circle", { cx: x, cy: y, r: radius });
+        operandShape(group, "text", { x, y }).textContent = operator;
+      };
+      const box = (a, b, operator) => {
+        const x = (a.x + b.x) / 2, y = (a.y + b.y) / 2;
+        const dx = b.x - a.x, dy = b.y - a.y, distance = Math.hypot(dx, dy);
+        const width = distance + a.width * .78, height = Math.min(a.height - 5, a.width * .76);
+        const rotation = Math.atan2(dy, dx) * 180 / Math.PI;
+        operandShape(group, "rect", { x: x - width / 2, y: y - height / 2, width, height, rx: 5, transform: `rotate(${rotation} ${x} ${y})` });
+        if (distance && operator) mark(x, y, operator, Math.min(10, a.width * .19));
+      };
+      const points = sources.filter(Boolean).map(position);
+      if (points.length) box(points[0], points.at(-1), step.operator);
+      if (carrySource) {
+        const c = position(carrySource);
+        box(c, c);
+        if (step.operator) mark(c.x + c.width * .40, c.y, step.operator, 7);
+      }
+      if (motion) group.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 165, delay: previous ? 65 : 0, fill: "backwards" });
+    };
+    let cellSize;
+    const resize = () => {
+      const room = Math.min(host.clientWidth, root.querySelector(".wrap").clientWidth) - 26;
+      const nextSize = Math.max(30, Math.min(56, Math.floor(room / cols)));
+      if (nextSize === cellSize) return;
+      cellSize = nextSize;
+      grid.style.setProperty("--cell", cellSize + "px");
+      drawOperands(last || M.review(L, new Map()), current(), false);
+    };
+    resize();
+    const sizeObserver = new ResizeObserver(resize); sizeObserver.observe(host);
+
     const render = () => {
       const r = last || M.review(L, new Map());
-      cells.forEach((el) => { el.classList.remove("look", "asking", "under"); });
+      cells.forEach((el) => { el.classList.remove("asking", "under"); });
       /* Lines: under × b always; the "+" and the line under the second row when that row is right. */
       const lineAt = [L.R.b, ...(r.rowDone[1] ? [r.phys({ r: L.R.row2, c: 0 }).r] : [])];
       lineAt.forEach((row) => { for (let c = 1; c <= 4; c++) cells.get(row + "," + c)?.classList.add("under"); });
@@ -184,16 +262,16 @@ globalThis.MultiplySheet = (() => {
       $("go").innerHTML = finished ? "Done" : ARROW;
       $("go").setAttribute("aria-label", finished ? "Return to answer" : "Check working");
       $("help").hidden = finished;
+      const i = current(), s = L.steps[i];
+      drawOperands(r, i);
       if (finished) {
         const done = doc.createElement("span");
         done.className = "done"; done.textContent = `✓ ${a} × ${b} = ${L.product}`;
         ask.append(done);
         return;
       }
-      const i = current(), s = L.steps[i];
       if (!s) return;
       if (helping) {
-        s.look.forEach((p) => { const q = r.phys(p); cells.get(q.r + "," + q.c)?.classList.add("look"); });
         s.cells.forEach((p) => { const q = r.phys(p); const el = cells.get(q.r + "," + q.c); if (el && r.status.get(q.r + "," + q.c) !== "ok") el.classList.add("asking"); });
       }
       s.q.forEach(([text, color]) => {
